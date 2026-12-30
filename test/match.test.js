@@ -7,6 +7,8 @@ import { TOPICS, UNITS } from '../src/lexicon.js';
 import { SOURCES } from '../src/sources.js';
 import { run } from '../eval/run.mjs';
 import { mutate } from '../eval/mutate.mjs';
+import fs from 'node:fs';
+import { MEASURED } from '../src/measured.js';
 
 const say = (id, text) => Object.fromEntries(check(text, CASES.find((c) => c.id === id)).facts.map((f) => [f.id, f]));
 const is = (id, text, fact, status, reason) => {
@@ -76,6 +78,8 @@ test('the chart and the answer key agree', () => {
     assert.equal(new Set(ids).size, ids.length);
     const lines = [...c.header, ...c.meds, ...c.notes, ...c.orders];
     const printed = new Set([...lines.flatMap((l) => l.facts), ...c.facts.filter((f) => f.reading).map((f) => f.id), ...c.labs.flatMap((l) => Object.values(l.facts || {}))]);
+    const places = [...lines.flatMap((l) => l.facts), ...c.facts.filter((f) => f.reading).map((f) => f.id), ...c.labs.flatMap((l) => Object.values(l.facts || {}))];
+    assert.equal(new Set(places).size, places.length, `${c.id}: a fact is printed twice`);
     for (const id of ids) assert.ok(printed.has(id), `${c.id}/${id} is not printed on the chart`);
     for (const id of lines.flatMap((l) => l.facts)) assert.ok(ids.includes(id), `${c.id}: line points at unknown fact ${id}`);
     for (const f of c.facts) {
@@ -90,4 +94,13 @@ test('the chart and the answer key agree', () => {
       }
     }
   }
+});
+
+test('the numbers shown in the app are the measured ones', () => {
+  const all = MEASURED.en.join(' ') + MEASURED.ko.join(' ');
+  const final = run('final'), changes = mutate('en').changed + mutate('ko').changed;
+  assert.equal(final.falseRight, 0);
+  for (const s of [`${final.sentences} new handovers`, `${final.verdicts} expected verdicts`, `now agrees on ${final.correct} of`, `In ${changes} changes`, `${changes}번 바꿨을 때`]) assert.ok(all.includes(s), s);
+  const first = fs.readFileSync(new URL('../eval/final-first-run.txt', import.meta.url), 'utf8');
+  assert.match(first, /147\/159 verdicts, said "wrong" by mistake 2, said "right" by mistake 0/);
 });

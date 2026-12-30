@@ -10,5 +10,9 @@
     "test": "node --test",
     "eval": "node eval/run.mjs && node eval/mutate.mjs",
     "guards": "node scripts/guards.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/libre-franklin": "^6.0.1",
+    "@phosphor-icons/core": "^2.1.1"
   }
 }

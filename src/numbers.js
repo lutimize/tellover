@@ -82,7 +82,7 @@ export function findNumbers(text, units, now) {
     if (b && /^\s*(?:\/|over|에)\s*$/i.test(text.slice(a.end, b.start)) && a.n >= 40 && b.n >= 20 && b.n < a.n) {
       add('bp', b.end, { sys: a.n, dia: b.n }); i++; continue;
     }
-    if (/^s\b/.test(after) || /^\s*(?:대|점대)(?![가-힣])/.test(after)) { add('vague', a.end + 1); continue; }
+    if (/^s\b/.test(after) || /^\s*(?:대|점대)(?=\s|[.,]|입|이|로|까|였|에|예|$)/.test(after)) { add('vague', a.end + 1); continue; }
     if (/^[\s-]*(?:years?\b|yo\b|y\/o|살|세(?![가-힣]*트))/i.test(after)) { add('label', a.end); continue; } // age
     if (/\b(?:bed|room|bay|ward|case|type|stage|day|level|후)\s*$/i.test(before) || /^\s*(?:번|호실|병동|형|일(?:차|입|째|\s|$))/.test(after)) { add('label', a.end); continue; }
 

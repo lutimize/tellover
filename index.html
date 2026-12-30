@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tellover: practise nursing handover</title>
+  <meta name="description" content="Practise shift handover with invented patients. The chart marks what you said, left out or got wrong. Runs in the browser, no account, no server.">
+  <meta name="theme-color" content="#e4eaf3">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#handover">Skip to your handover</a>
+  <div id="app"><noscript>Tellover needs JavaScript. Everything runs in your browser.</noscript></div>
+  <div id="live" class="sr" role="status" aria-live="polite"></div>
+</body>
+</html>
