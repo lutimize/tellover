@@ -1,6 +1,6 @@
 // Runs the checker on hand-written sentences and prints how often its verdict is the one we expected.
-//   node eval/run.mjs            both sets
-//   node eval/run.mjs heldout -v one set, listing every miss
+//   node eval/run.mjs            all sets
+//   node eval/run.mjs final -v   one set, listing every miss
 import fs from 'node:fs';
 import { check } from '../src/match.js';
 import { CASES } from '../src/cases.js';
@@ -40,7 +40,7 @@ export function run(name) {
 
 if (import.meta.filename === process.argv[1]) {
   const names = process.argv.slice(2).filter((a) => !a.startsWith('-'));
-  for (const name of names.length ? names : ['dev', 'heldout']) {
+  for (const name of names.length ? names : ['dev', 'round1', 'final']) {
     const r = run(name);
     console.log(`\n${name}: ${r.clean}/${r.sentences} sentences fully as expected, ${r.correct}/${r.verdicts} verdicts, said "wrong" by mistake ${r.falseWrong}, said "right" by mistake ${r.falseRight}`);
     console.log('  by language', JSON.stringify(r.byLang), '\n  expected -> got', JSON.stringify(r.table));

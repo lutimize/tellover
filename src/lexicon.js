@@ -30,20 +30,20 @@ const body = (en, ko, extra = {}) => ({ en, ko, flag: 'body', choices: ['side'],
 export const TOPICS = {
   // readings
   bp: { en: ['(?:lying |standing )?blood pressure', 'bp', 'systolic(?: blood pressure| bp| pressure)?', 'pressure'], ko: ['수축기\\s*혈압', '혈압', '수축기'], bp: true, qty: { dims: { mmhg: 1 }, range: [40, 280] } },
-  hr: { ...rate(['heart ?rate', 'hr', 'pulse(?: rate)?'], ['심박수?', '맥박수?'], [25, 250]), limit: true },
+  hr: { ...rate(['heart ?rate', 'hr', 'pulse(?: rate)?', 'tachy(?:cardic)?'], ['심박수?', '맥박수?'], [25, 250]), limit: true },
   rr: { ...rate(['resp(?:iratory|iration)?s?(?: rate)?', 'rr', 'breathing rate', 'breathing at'], ['호흡수', '호흡'], [4, 70]), limit: true },
   spo2: { en: ['spo2', 'sp o2', 'sa ?o2', 'sats?', 'saturations?', 'o2 sats?', 'oxygen sat(?:uration)?s?'], ko: ['산소\\s*포화도', '포화도', '새츄레이션'], qty: { dims: { percent: 1 }, range: [50, 100] }, limit: true },
-  temp: { en: ['temp(?:erature)?', 'febrile at'], ko: ['체온', '열(?=이|은|\\s)'], qty: { dims: { temp: 1 }, range: [33, 43], fahrenheit: [93, 108] }, limit: true },
+  temp: { en: ['temp(?:erature)?', 'febrile at', 't(?= ?\\d)'], ko: ['체온', '열(?=이|은|\\s)'], qty: { dims: { temp: 1 }, range: [33, 43], fahrenheit: [93, 108] }, limit: true },
   pain: { en: ['pain(?: score)?'], ko: ['통증', 'NRS'], qty: { dims: { other: 1 }, range: [0, 10] }, small: true },
   gcs: { en: ['gcs', 'glasgow(?: coma)?(?: scale| score)?'], ko: ['GCS'], qty: { dims: {}, range: [3, 15] }, limit: true, small: true },
   glucose: { en: ['(?:blood )?(?:glucose|sugar)s?(?: level)?', 'bgl?', 'bst'], ko: ['혈당', 'BST'], qty: { dims: { mgdl: 1 }, range: [15, 900] }, limit: true },
   potassium: { en: ['potassium(?: level)?', 'k\\+?'], ko: ['칼륨(?:\\s*수치)?', '포타슘', 'K\\+?(?=[가는은이]|\\s)'], qty: { dims: { mmol: 1 }, range: [1.5, 9] }, limit: true },
   lactate: { en: ['lactate', 'lactic acid'], ko: ['젖산', '락테이트'], qty: { dims: { mmol: 1 }, range: [0.2, 25] }, limit: true },
   weight: { en: ['weigh(?:t|s|ed|ing)?'], ko: ['체중', '몸무게'], qty: { dims: { weight: 1 }, range: [30, 250] } },
-  oxygen: { en: ['oxygen', 'o2', 'nasal (?:cannula|prongs)', 'nc', 'on(?= \\S+ (?:l|lit(?:er|re)s?)\\b(?! a day))'], ko: ['산소', '비강\\s*캐뉼라', '나잘'], qty: { dims: { flow: 1, vol: 0.001 }, range: [0.5, 15] } },
+  oxygen: { en: ['oxygen', 'o2', 'nasal (?:cannula|prongs)', 'nc', 'on(?= \\S+ (?:l|lit(?:er|re)s?)\\b(?! a day))'], raw: ['%(?=\\s*(?:on\\s*)?\\d+(?:\\.\\d)?\\s?l\\b)'], ko: ['산소', '비강\\s*캐뉼라', '나잘'], qty: { dims: { flow: 1, vol: 0.001 }, range: [0.5, 15] } },
   urine: { en: ['urine output', 'uop', 'output'], ko: ['소변량'], qty: { dims: { vol: 1 }, range: [5, 5000] } },
-  intake: { en: ['(?:oral |fluid )?intake', 'drunk', 'taken in'], ko: ['섭취량', '마셨', '드셨'], qty: { dims: { vol: 1 }, range: [20, 6000] } },
-  fluidlimit: { en: ['fluid (?:restrict(?:ion|ed)|limit)(?: (?:of|to))?', 'restrict(?:ed|ion)? (?:his |her |oral )?fluids?(?: to)?', 'limited to'], ko: ['수분\\s*제한'], qty: { dims: { vol: 1 }, range: [500, 4000] } },
+  intake: { en: ['(?:oral |fluid )?intake', 'drunk', 'taken in', 'had(?= (?:about |only )?\\d+ ?ml)'], ko: ['섭취량', '마셨', '드셨'], qty: { dims: { vol: 1 }, range: [20, 6000] } },
+  fluidlimit: { en: ['fluid (?:restrict(?:ion|ed)|limit)(?: (?:of|to))?', 'restrict(?:ed|ion)? (?:his |her |oral )?fluids?(?: to)?', 'limited to', 'restricted to'], ko: ['수분\\s*제한'], qty: { dims: { vol: 1 }, range: [500, 4000] } },
 
   // tubes, tasks, plans
   catheter: { en: ['(?:urinary |bladder )?catheter', 'foley', 'ida?uc'], ko: ['도뇨관', '유치\\s*도뇨', '폴리', '소변줄'], choices: ['device'] },
@@ -51,8 +51,8 @@ export const TOPICS = {
   bladderscan: { en: ['bladder (?:ultrasound )?scan(?:ned|ning)?', 'scan (?:her|his|the) bladder'], ko: ['방광\\s*(?:스캔|초음파)', '블래더\\s*스캔', '잔뇨\\s*(?:측정|검사)'] },
   dizzy: { en: ['dizz(?:y|iness)', 'light-?headed(?:ness)?', 'near faint', 'orthostatic'], ko: ['어지러', '어지럼', '현기증'] },
   walk: { en: ['walk(?:s|ed|ing)?', 'mobili[sz](?:es|ed|ing|e)?', 'ambulat(?:es|ed|ing|e)', 'transfers?', 'gets? up', 'out of bed', 'assist of', 'up with'], ko: ['보행', '걸었', '걷', '이동\\s*시'], qty: { dims: { people: 1 }, range: [0, 4] } },
-  recheck: { en: ['re-?(?:check|peat|do|draw|test)(?:s|ed|ing)?', 'next(?= (?:potassium|k|lactate|glucose|sugar|level|blood|check))', 'check(?: \\w+)? again', 'needs? checking', 'check (?:her|his|the)'], ko: ['재검(?:사)?', '다시\\s*(?:검사|측정|확인|체크)', '다음(?=\\s*(?:칼륨|혈당|젖산))', '추적', '재측정', 'f\\/u'] },
-  escalate: { en: ['call', 'ring', 'page', 'notify', 'escalate', 'tell the doctor', 'let the doctor know', 'rapid response'], ko: ['노티', '보고', '알려', '연락', '콜'] },
+  recheck: { en: ['re-?(?:check|peat|do|draw|test)(?:s|ed|ing)?', 'check (?:a|another)', 'bloods? again', 'again at', 'second (?:one|sample|lactate)', 'next(?= (?:potassium|k|lactate|glucose|sugar|level|blood|check))', 'check(?: \\w+)? again', 'needs? checking', 'check (?:her|his|the)'], ko: ['재검(?:사)?', '다시\\s*(?:검사|측정|확인|체크)', '다음(?=\\s*(?:칼륨|혈당|젖산))', '추적', '재측정', '재고(?=\\s)', '측정(?=\\s*(?:하|해|부탁))', 'f\\/u'] },
+  escalate: { en: ['call', 'ring', 'page', 'notify', 'escalate', 'tell the doctor', 'let the doctor know', 'the doctor a (?:ring|call)', 'rapid response'], ko: ['노티', '보고', '알려', '연락', '콜'], limit: true },
   obscheck: { en: ['obs(?:ervations)?', 'vital(?: sign)?s'], ko: ['활력\\s*징후', '바이탈', 'V\\/S'], interval: true },
   neuro: { en: ['neuro(?:logical)?(?: (?:checks?|obs|observations|assessment))?'], ko: ['신경학적\\s*(?:사정|검사|확인)', '뉴로\\s*체크', '신경\\s*사정'], interval: true },
   cultures: { en: ['(?:blood )?cultures?'], ko: ['혈액\\s*배양(?:\\s*검사)?', '블러드\\s*컬처', '배양\\s*검사'] },
@@ -64,7 +64,7 @@ export const TOPICS = {
   dnr: { en: ['dnr', 'dnar', 'not for resus(?:citation)?', 'do not resuscitate'], ko: ['DNR', '심폐소생술\\s*(?:거부|안)'] },
 
   // state of the patient
-  confusion: { en: ['confus(?:ed|ion)', 'disorient(?:ed|ation)', 'delirious', 'delirium', 'muddled'], ko: ['혼돈', '섬망', '지남력\\s*(?:저하|상실)', '헛소리', '횡설수설'] },
+  confusion: { en: ['confus(?:ed|ion)', 'disorient(?:ed|ation)', 'delirious', 'delirium', 'muddled', "(?:doesn'?t|does not) know where (?:he|she) is"], ko: ['혼돈', '섬망', '지남력\\s*(?:저하|상실)', '헛소리', '횡설수설'] },
   alert: { en: ['alert and orient(?:ed|ated)', 'orient(?:ed|ated)(?: to| x)?', 'a&o'], ko: ['지남력\\s*(?:정상|있)', '의식\\s*명료'] },
   drowsy: { en: ['drowsy', 'drowsiness', 'sleep(?:y|ier)', 'less alert'], ko: ['졸려', '기면', '처지'] },
   fall: { en: ['fell', 'falls?', 'fallen', 'slid(?:e|ing)?(?: out)?', 'slipped'], ko: ['낙상', '넘어', '미끄러'] },
@@ -88,10 +88,10 @@ export const TOPICS = {
   knee: body(['knee(?: replacement)?', 'tkr', 'tka'], ['무릎', '슬관절']),
   foot: body(['foot(?: (?:ulcer|wound))?', 'heel(?: ulcer)?', 'toes?'], ['발(?:뒤꿈치|꿈치|바닥|가락)?(?:\\s*궤양)?(?=[이의에은을\\s])', '족부']),
   leg: body(['leg', 'calf'], ['다리', '하지(?=[에의가\\s])', '종아리']),
-  arm: body(['arm(?: (?:is |was |and leg )*weak(?:ness|er)?)?', 'sided?(?: body)? weak(?:ness|er)?', 'side of (?:her|his|the) body', 'hemipare(?:sis|tic)', 'hemiplegi[ac]', 'weakness'], ['팔', '상지', '편마비', '위약', '근력\\s*저하']),
+  arm: body(['arm(?: (?:is |was |and leg )*weak(?:ness|er)?)?', 'sided?(?: body)?(?: is| was)?(?: very| a bit)? weak(?:ness|er)?', 'side of (?:her|his|the) body', 'hemipare(?:sis|tic)', 'hemiplegi[ac]', 'weakness'], ['팔', '상지', '편마비', '위약', '근력\\s*저하']),
 
   // allergies
-  allergy: { en: ['allerg(?:y|ies|ic|en)(?: to)?', 'reaction to'], ko: ['알레르기', '알러지'], none: ['\\bnkd?a\\b', '\\bno known (?:drug )?allergies\\b'] },
+  allergy: { en: ['allerg(?:y|ies|ic|en)(?: to)?', 'react(?:s|ed|ion) to', 'g[ia]ves? (?:her|him) (?:a rash|hives)'], ko: ['알레르기', '알러지'], none: ['\\bnkd?a\\b', '\\bno known (?:drug )?allergies\\b'] },
   penicillin: drug(['penicillins?'], ['페니실린']),
   sulfa: drug(['sul(?:f|ph)a(?: drugs?)?', 'sul(?:f|ph)onamides?'], ['설파(?:제)?', '설폰아마이드']),
   latex: { en: ['latex'], ko: ['라텍스'], flag: 'drug' },
@@ -131,9 +131,9 @@ export const CHOICES = {
     right: /\bright\b(?! (?:now|away|after|before|then)\b)|오른쪽?|우측|우(?=\s*\S*(?:하엽|편마비))/gi,
   },
   drug: {
-    notgiven: /\b(?:not (?:yet )?(?:been )?given|(?:hasn'?t|has not|haven'?t|didn'?t) (?:yet )?(?:had|been given|given|give|received?|get|got|gotten))\b|투여\s*(?:안|하지\s*않|전)|안\s*(?:줬|주었|들어)|아직\s*안/gi,
+    notgiven: /\b(?:not (?:yet )?(?:been )?given|(?:not to|don'?t|do not) give|(?:hasn'?t|has not|haven'?t|didn'?t) (?:yet )?(?:had|been given|given|give|received?|get|got|gotten))\b|투여\s*(?:안|하지\s*않|전)|안\s*(?:줬|주었|들어)|아직\s*안/gi,
     held: /\b(?:held|hold(?:ing)?|on hold|withheld|omitted|skipped|stopped|paused)\b|보류|중단|홀드/gi,
-    given: /\b(?:given|gave|had|received|got|administered|started|running)\b|투여(?!\s*(?:예정|안|하지|전|해야|할))|줬|주었|맞았|시작/gi,
+    given: /\b(?:given|gave|had|received|got|administered|started|running|went in)\b|투여(?!\s*(?:예정|안|하지|전|해야|할))|줬|주었|맞았|시작/gi,
     due: /\b(?:due|to be given|needs? (?:to be given|giving|her|his)|still needs|to give|tonight(?:'s)?|next dose|please give)\b|예정|투여해야|줘야|주세요|투여할/gi,
   },
   device: {

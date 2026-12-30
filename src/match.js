@@ -14,6 +14,7 @@ const WEAK_LINK = 5; // from here on we never say "wrong", only "could not tell"
 const compiled = Object.entries(TOPICS).flatMap(([topic, def]) => [
   ...(def.en || []).map((a) => ({ topic, re: new RegExp(`\\b(?:${a})(?:'s|s)?\\b`, 'gi') })),
   ...(def.ko || []).map((a) => ({ topic, re: new RegExp(a, 'g') })),
+  ...(def.raw || []).map((a) => ({ topic, re: new RegExp(a, 'gi') })),
   ...(def.none || []).map((a) => ({ topic, re: new RegExp(a, 'gi'), none: true })),
 ]);
 
@@ -84,7 +85,8 @@ function cost(text, topic, v) {
   const steps = (between.match(/[\p{L}\p{N}/.]+/gu) || []).length;
   const newSentence = /[;!?\n]|[.](?!\d)/.test(between.replace(/\b([ap])\.m\./gi, '$1m'));
   if (!after && newSentence) return Infinity; // a word never reaches back into the sentence before it
-  const sum = steps + 2 * (between.match(/,/g) || []).length + (/\b(?:and|but|then)\b|그리고/i.test(between) ? 1 : 0)
+  const words = v.kind === 'choice' && v.group !== 'side' ? steps / 2 : steps; // "he's had both his doses of Lasix"
+  const sum = words + 2 * (between.match(/,/g) || []).length + (/\b(?:and|but|then)\b|그리고/i.test(between) ? 1 : 0)
     + (newSentence ? 8 : 0) + (after || steps === 0 ? 0 : v.kind === 'qty' && !v.unit ? 4 : 1.5);
   return after && REFERS_BACK.test(between) ? sum / 2 : sum;
 }
@@ -151,6 +153,9 @@ function compare(slot, def, v) {
 const fits = (slot, v) => (slot.kind === 'qty' || slot.kind === 'bp' ? ['qty', 'bp', 'vague'].includes(v.kind)
   : slot.kind === v.kind && (slot.kind !== 'choice' || slot.group === v.group));
 
+const isNumber = (slot) => slot.kind === 'qty' || slot.kind === 'bp';
+const gapTo = (slot, v) => Math.abs(parseFloat(slot.value) - (v.sys ?? v.n));
+
 // "left, sorry, right hip": what came before the correction no longer counts
 const afterCorrection = (text, claims) => claims.filter((v) => !claims.some((w) => w.start > v.end
   && NEGATORS.correction.test(text.slice(v.end, w.start))));
@@ -163,19 +168,16 @@ function judgeSlot(text, slot, def, claims, siblings) {
     if (r === 'match' && v.role === 'past' && slot.past?.length && !pastHit) r = 'conflict'; // "from 92 to 118" backwards
     if (r === 'conflict' && pastHit) r = v.role === 'now' ? 'stale' : 'history';
     if (r !== 'match' && siblings.some((s) => fits(s, v) && compare(s, def, v) === 'match')) r = 'other';
+    // a wrong number next to two facts about the same thing counts against the nearer one only
+    if (r === 'conflict' && isNumber(slot) && siblings.some((s) => isNumber(s) && gapTo(s, v) < gapTo(slot, v))) r = 'other';
     return { r, v, past: pastHit };
   });
   const has = (r) => seen.find((s) => s.r === r);
   if (has('stale')) return { r: 'stale', ...has('stale') };
   const clash = has('conflict');
   if (has('match')) {
-    if (clash && ['qty', 'bp'].includes(slot.kind)) return { ...clash, r: 'both', other: has('match').v };
+    if (clash && isNumber(slot)) return { ...clash, r: 'both', other: has('match').v };
     return { ...has('match'), history: has('history')?.v };
-  }
-  // a wrong number next to two facts about the same thing counts against the nearer one only
-  if (clash && ['qty', 'bp'].includes(slot.kind)) {
-    const gap = (s) => Math.abs(parseFloat(s.value) - (clash.v.sys ?? clash.v.n));
-    if (siblings.some((s) => ['qty', 'bp'].includes(s.kind) && gap(s) < gap(slot))) return { r: 'none' };
   }
   if (clash) return clash;
   if (has('history')) return { ...has('history'), r: 'stale' };
@@ -187,6 +189,8 @@ function judgeFact(text, fact, kase, topics) {
   const slots = fact.slots || [];
   const siblings = kase.facts.filter((f) => f !== fact && f.topic === fact.topic && !f.near).flatMap((f) => f.slots || []);
   let mentions = topics.filter((t) => t.topic === fact.topic);
+  // "let the doctor know if she goes under 70": the limit is said without naming the reading
+  if (slots.some((s) => s.kind === 'limit')) mentions = mentions.concat(topics.filter((t) => t.topic === 'escalate' && t.claims.some((v) => v.kind === 'limit')));
   if (fact.near) mentions = mentions.filter((m) => topics.some((t) => fact.near.includes(t.topic) && sentenceGap(text, m, t) <= 1));
   const out = (status, reason, extra = {}) => ({ id: fact.id, status, reason, spans: mentions.map((m) => [m.start, m.end]), ...extra });
 
@@ -211,15 +215,16 @@ function judgeFact(text, fact, kase, topics) {
   if (stale) return done('wrong', 'stale', { said: said(stale), slot: stale.slot, past: stale.past });
   const both = results.find((x) => x.r === 'both');
   if (both) return done('unclear', 'both', { said: said(both), slot: both.slot, also: text.slice(both.other.start, both.other.end) });
-  const bad = results.find((x) => x.r === 'conflict');
+  const needed = results.filter((x) => !x.slot.optional);
+  const empty = needed.find((x) => x.r === 'none' || x.r === 'other');
+  // a wrong time only counts once we know the sentence was about this fact at all
+  const bad = results.find((x) => x.r === 'conflict' && (!x.slot.optional || x.slot.kind === 'choice' || !empty));
   if (bad) return done(bad.v.cost >= WEAK_LINK ? 'unclear' : 'wrong', bad.v.cost >= WEAK_LINK ? 'weak' : 'conflict', { said: said(bad), slot: bad.slot });
   const fuzzy = results.find((x) => x.r === 'rounded' || x.r === 'vague');
   if (fuzzy) return done('unclear', fuzzy.r, { said: said(fuzzy), slot: fuzzy.slot });
-  const needed = results.filter((x) => !x.slot.optional);
-  const empty = needed.find((x) => x.r === 'none');
   if (empty) {
     // the word was only used for its sibling ("call if systolic drops below 90" does not report the pressure)
-    const usedElsewhere = needed.every((x) => x.r === 'none') && siblings.some((s) => claims.some((v) => fits(s, v)));
+    const usedElsewhere = needed.every((x) => x === empty || x.r === 'none') && siblings.some((s) => claims.some((v) => fits(s, v)));
     return usedElsewhere ? out('missing', 'notsaid', { spans: [] }) : done('unclear', 'novalue', { slot: empty.slot });
   }
   const skipped = results.find((x) => x.r === 'none');

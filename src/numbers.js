@@ -141,6 +141,11 @@ export function findNumbers(text, units, now) {
   for (const m of text.matchAll(/\b(?:every half (?:an )?hour|half.hourly)\b|\b(?:every hour|hourly)\b|매시간|1시간마다/gi)) {
     if (!out.some((v) => v.start < m.index + m[0].length && m.index < v.end)) out.push({ kind: 'interval', start: m.index, end: m.index + m[0].length, min: /half/i.test(m[0]) ? 30 : 60 });
   }
+  // half a litre, a litre and a half
+  for (const m of text.matchAll(/\bhalf a (lit(?:er|re)|gram)\b|\b(?:a|one) (lit(?:er|re)|gram) and a half\b/gi)) {
+    const n = m[1] ? 0.5 : 1.5, unit = /^l/i.test(m[1] || m[2]) ? 'L' : 'g';
+    out.push({ kind: 'qty', start: m.index, end: m.index + m[0].length, n, unit, dim: units[unit].dim, base: n * units[unit].factor });
+  }
   // half past four, ten to six (but not "pain went from ten to six")
   for (const m of text.matchAll(/(?<!from )\b(half|quarter|five|ten|twenty) (past|to) (\w+)/gi)) {
     const h = ONES[m[3].toLowerCase()] ?? Number(m[3]);
