@@ -84,7 +84,7 @@ export function findNumbers(text, units, now) {
     }
     if (/^s\b/.test(after) || /^\s*(?:대|점대)(?![가-힣])/.test(after)) { add('vague', a.end + 1); continue; }
     if (/^[\s-]*(?:years?\b|yo\b|y\/o|살|세(?![가-힣]*트))/i.test(after)) { add('label', a.end); continue; } // age
-    if (/\b(?:bed|room|bay|ward|case|type|stage|day|level)\s*$/i.test(before) || /^\s*(?:번|호실|병동)/.test(after)) { add('label', a.end); continue; }
+    if (/\b(?:bed|room|bay|ward|case|type|stage|day|level|후)\s*$/i.test(before) || /^\s*(?:번|호실|병동|형|일(?:차|입|째|\s|$))/.test(after)) { add('label', a.end); continue; }
 
     // every 30 minutes, q4h, 30분마다
     let m = after.match(/^[\s-]*(hourly|h(?:ou)?rs?|h\b|min(?:ute)?s?|시간|분)(\s*(?:마다|간격|에 한))?/i);
@@ -154,6 +154,9 @@ export function findNumbers(text, units, now) {
     const end = m.index + m[0].length;
     for (let i = out.length - 1; i >= 0; i--) if (out[i].start < end && m.index < out[i].end) out.splice(i, 1);
     out.push({ kind: 'time', start: m.index, end, min, ambiguous: true });
+  }
+  for (const m of text.matchAll(/\bin (half )?an hour\b/gi)) {
+    out.push({ kind: 'time', start: m.index, end: m.index + m[0].length, min: (now + (m[1] ? 30 : 60)) % 1440 });
   }
   for (const m of text.matchAll(/\b(noon|midday|midnight)\b|정오|자정/gi)) {
     out.push({ kind: 'time', start: m.index, end: m.index + m[0].length, min: /mid ?night|자정/i.test(m[0]) ? 0 : 720 });

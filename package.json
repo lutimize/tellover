@@ -1,0 +1,14 @@
+{
+  "name": "tellover",
+  "version": "1.0.0",
+  "description": "Practise nursing shift handover. The patient chart marks what you said, left out or got wrong.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test",
+    "eval": "node eval/run.mjs && node eval/mutate.mjs",
+    "guards": "node scripts/guards.mjs"
+  }
+}

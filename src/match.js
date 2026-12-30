@@ -6,7 +6,7 @@
 import { TOPICS, UNITS, CHOICES, NEGATORS, STATUS_OK } from './lexicon.js';
 import { findNumbers, toMinutes } from './numbers.js';
 
-const MAX_COST = 12; // further away than this, a value belongs to nobody
+const MAX_COST = 16; // further away than this, a value belongs to nobody
 const WEAK_LINK = 5; // from here on we never say "wrong", only "could not tell"
 
 /* ---------- 1. chart words ---------- */
@@ -56,7 +56,9 @@ export function findValues(text, handover) {
       }
     }
   }
-  return [...values, ...keepLongest(words)].sort((a, b) => a.start - b.start);
+  // "14 units, not 18": a value that is denied is not what the student reports
+  return [...values, ...keepLongest(words)].filter((v) => !(v.kind !== 'choice' || v.group === 'side')
+    || !(NEGATORS.valueBefore.test(text.slice(0, v.start)) || NEGATORS.valueAfter.test(text.slice(v.end)))).sort((a, b) => a.start - b.start);
 }
 
 /* ---------- 3. which value belongs to which word ---------- */
@@ -69,7 +71,7 @@ function accepts(def, v) {
   if (v.kind === 'limit') return Boolean(def.bp || def.limit);
   if (!def.qty) return false;
   if (v.kind === 'vague') return true;
-  if (v.dim) return v.dim in def.qty.dims;
+  if (v.dim) return v.dim in def.qty.dims && (Boolean(def.flag) || plausible(def, v.base * def.qty.dims[v.dim]));
   return plausible(def, v.n);
 }
 
@@ -79,14 +81,21 @@ const plausible = ({ qty }, n) => [qty.range, qty.fahrenheit].some((r) => r && n
 // "her sugar dropped to 58, we gave juice and it's now 126"
 const REFERS_BACK = /\b(?:it|that|this)(?:'s| is| was| came| went)?(?: (?:now|back|up|down|at|to))*\s*$/i;
 
-function cost(text, topic, v) {
+const countWords = (s) => (s.match(/[\p{L}\p{N}/.]+/gu) || []).length;
+
+function cost(text, topic, v, values = []) {
   const after = v.start >= topic.end;
   const between = after ? text.slice(topic.end, v.start) : text.slice(v.end, topic.start).replace(/^\s*of\b/i, '');
-  const steps = (between.match(/[\p{L}\p{N}/.]+/gu) || []).length;
+  // words that are themselves values ("40 mg", "due") are not distance
+  const inside = values.filter((o) => o !== v && o.start >= Math.min(topic.end, v.end) && o.end <= Math.max(topic.start, v.start))
+    .reduce((n, o) => n + countWords(text.slice(o.start, o.end)), 0);
+  const steps = Math.max(0, countWords(between) - inside);
   const newSentence = /[;!?\n]|[.](?!\d)/.test(between.replace(/\b([ap])\.m\./gi, '$1m'));
   if (!after && newSentence) return Infinity; // a word never reaches back into the sentence before it
-  const words = v.kind === 'choice' && v.group !== 'side' ? steps / 2 : steps; // "he's had both his doses of Lasix"
+  // "he's had both his doses of Lasix", "pressure has come down through the shift to 92/54": hard to misplace
+  const words = v.kind === 'bp' || (v.kind === 'choice' && v.group !== 'side') ? steps / 2 : steps;
   const sum = words + 2 * (between.match(/,/g) || []).length + (/\b(?:and|but|then)\b|그리고/i.test(between) ? 1 : 0)
+    + (/[가-힣](?:고|며|(?<!에)서|만|데)\s/.test(between) ? 2 : 0) // Korean ends a clause with the verb
     + (newSentence ? 8 : 0) + (after || steps === 0 ? 0 : v.kind === 'qty' && !v.unit ? 4 : 1.5);
   return after && REFERS_BACK.test(between) ? sum / 2 : sum;
 }
@@ -105,10 +114,10 @@ function claimValues(text, topics, values, timesOf) {
     if (v.kind === 'qty' && !v.unit && topics.some((t) => TOPICS[t.topic].qty && !plausible(TOPICS[t.topic], v.n)
       && t.end <= v.start && /^\s*(?:(?:is|was|of|at)\s+)?$/i.test(text.slice(t.end, v.start)))) continue;
     const options = topics.filter((t) => accepts(TOPICS[t.topic], v)).map((t) => {
-      let c = cost(text, t, v);
+      let c = cost(text, t, v, values);
       // "oxycodone 5 mg for pain at 16:10": in one breath, a time may skip back to the word it fits
-      const between = text.slice(t.end, v.start);
-      if (v.kind === 'time' && v.start > t.end && !/[,.;\n]/.test(between) && timesOf(t.topic).some((x) => sameTime(x, v))) c -= 4;
+      const between = v.start > t.end ? text.slice(t.end, v.start) : text.slice(v.end, t.start);
+      if (v.kind === 'time' && !/[,.;\n]/.test(between) && timesOf(t.topic).some((x) => sameTime(x, v))) c -= 4;
       if (v.kind === 'time' && !timesOf(t.topic).length) c += 3; // this word needs no time, leave it for one that does
       return { t, c };
     }).filter((o) => o.c <= MAX_COST).sort((a, b) => a.c - b.c || a.t.start - b.t.start);
@@ -160,14 +169,25 @@ const gapTo = (slot, v) => Math.abs(parseFloat(slot.value) - (v.sys ?? v.n));
 const afterCorrection = (text, claims) => claims.filter((v) => !claims.some((w) => w.start > v.end
   && NEGATORS.correction.test(text.slice(v.end, w.start))));
 
-function judgeSlot(text, slot, def, claims, siblings) {
-  const mine = afterCorrection(text, claims.filter((v) => fits(slot, v)));
+// "the 9 am dose was given, the 5 pm one was held": only the status next to the dose we ask about counts
+function sameDose(text, slot, slots, claims) {
+  const status = claims.filter((v) => fits(slot, v));
+  const time = slots.find((s) => s.kind === 'time');
+  if (slot.group !== 'drug' || !time || new Set(status.map((v) => v.value)).size < 2) return status;
+  const clause = (v) => text.slice(0, v.start).split(/[,.;]\s|\b(?:and|but|then)\b|[고만데]\s/).length;
+  const at = claims.find((v) => v.kind === 'time' && sameTime(time.value, v));
+  const here = at ? status.filter((v) => clause(v) === clause(at)) : [];
+  return here.length ? here : status;
+}
+
+function judgeSlot(text, slot, def, claims, siblings, slots) {
+  const mine = afterCorrection(text, sameDose(text, slot, slots, claims));
   const seen = mine.map((v) => {
     let r = compare(slot, def, v);
     const pastHit = (slot.past || []).find((p) => compare({ ...slot, value: p.value }, def, v) === 'match');
     if (r === 'match' && v.role === 'past' && slot.past?.length && !pastHit) r = 'conflict'; // "from 92 to 118" backwards
     if (r === 'conflict' && pastHit) r = v.role === 'now' ? 'stale' : 'history';
-    if (r !== 'match' && siblings.some((s) => fits(s, v) && compare(s, def, v) === 'match')) r = 'other';
+    if (r !== 'match' && siblings.some((s) => fits(s, v) && [s, ...(s.past || []).map((p) => ({ ...s, value: p.value }))].some((x) => compare(x, def, v) === 'match'))) r = 'other';
     // a wrong number next to two facts about the same thing counts against the nearer one only
     if (r === 'conflict' && isNumber(slot) && siblings.some((s) => isNumber(s) && gapTo(s, v) < gapTo(slot, v))) r = 'other';
     return { r, v, past: pastHit };
@@ -176,7 +196,7 @@ function judgeSlot(text, slot, def, claims, siblings) {
   if (has('stale')) return { r: 'stale', ...has('stale') };
   const clash = has('conflict');
   if (has('match')) {
-    if (clash && isNumber(slot)) return { ...clash, r: 'both', other: has('match').v };
+    if (clash && (isNumber(slot) || slot.group === 'side')) return { ...clash, r: 'both', other: has('match').v };
     return { ...has('match'), history: has('history')?.v };
   }
   if (clash) return clash;
@@ -206,13 +226,16 @@ function judgeFact(text, fact, kase, topics) {
   }
 
   const claims = mentions.flatMap((m) => m.claims);
-  const results = slots.map((slot) => ({ slot, ...judgeSlot(text, slot, def, claims, siblings) }));
+  const dontCall = slots.some((s) => s.kind === 'limit') && topics.find((t) => t.topic === 'escalate' && NEGATORS.dontCall.test(text.slice(0, t.start))
+    && mentions.some((m) => sentenceGap(text, m, t) === 0));
+  if (dontCall) return out('wrong', 'opposite', { said: around(text, dontCall) });
+  const results = slots.map((slot) => ({ slot, ...judgeSlot(text, slot, def, claims, siblings, slots) }));
   const spans = [...mentions.map((m) => [m.start, m.end]), ...results.flatMap((x) => [x.v, x.history]).filter(Boolean).map((v) => [v.start, v.end])];
   const said = (x) => text.slice(x.v.start, x.v.end);
   const done = (status, reason, extra) => out(status, reason, { spans, ...extra });
 
   const stale = results.find((x) => x.r === 'stale');
-  if (stale) return done('wrong', 'stale', { said: said(stale), slot: stale.slot, past: stale.past });
+  if (stale) return done(stale.v.cost >= WEAK_LINK ? 'unclear' : 'wrong', 'stale', { said: said(stale), slot: stale.slot, past: stale.past });
   const both = results.find((x) => x.r === 'both');
   if (both) return done('unclear', 'both', { said: said(both), slot: both.slot, also: text.slice(both.other.start, both.other.end) });
   const needed = results.filter((x) => !x.slot.optional);
@@ -225,7 +248,8 @@ function judgeFact(text, fact, kase, topics) {
   if (empty) {
     // the word was only used for its sibling ("call if systolic drops below 90" does not report the pressure)
     const usedElsewhere = needed.every((x) => x === empty || x.r === 'none') && siblings.some((s) => claims.some((v) => fits(s, v)));
-    return usedElsewhere ? out('missing', 'notsaid', { spans: [] }) : done('unclear', 'novalue', { slot: empty.slot });
+    const noPlan = empty.slot.kind === 'limit' && !topics.some((t) => t.topic === 'escalate');
+    return usedElsewhere || noPlan ? out('missing', 'notsaid', { spans: [] }) : done('unclear', 'novalue', { slot: empty.slot });
   }
   const skipped = results.find((x) => x.r === 'none');
   const trend = fact.trend && !results.some((x) => x.history) && !NEGATORS.trend.test(text);
