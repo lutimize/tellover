@@ -1,0 +1,30 @@
+
+heldout: 75/97 sentences fully as expected, 114/138 verdicts, said "wrong" by mistake 3, said "right" by mistake 0
+  by language {"en":{"sentences":78,"clean":57},"ko":{"sentences":19,"clean":18}} 
+  expected -> got {"right -> right":66,"wrong -> wrong":38,"right -> missing":15,"missing -> missing":6,"unclear -> unclear":4,"right -> unclear":5,"wrong -> unclear":2,"missing -> wrong":1,"unclear -> missing":1}
+  - hip "Penicillin gives her a rash so no penicillins please." allergy: expected right, got missing
+  - heart "Doctor told us not to give the five o'clock furosemide." furo: expected right, got unclear
+  - heart "He's had both his doses of Lasix today." furo: expected wrong, got unclear
+  - heart "Furosemide 40 mg IV went in at 17:00." furo: expected wrong, got unclear
+  - heart "He's low on potassium so we replaced it with 40 mmol and it needs rechecking at nine tonight." kcl: expected right, got missing
+  - heart "Bloods again at 21:00 for his potassium." krepeat: expected right, got missing
+  - heart "He's restricted to a litre and a half." fluid: expected right, got missing
+  - heart "Fluid restriction is 2 litres and he's had 900 mL." intake: expected right, got missing
+  - sugar "Blood sugar was 48 at 16:30, last one was 126." glucose: expected right, got unclear
+  - sugar "Her last sugar at six was 126." low: expected missing, got wrong
+  - sugar "She reacts to sulfa, hives." allergy: expected unclear, got missing
+  - sugar "Check a sugar at 21:00 before you give the insulin." recheck: expected right, got missing
+  - sugar "Check a sugar at 21:00 before you give the insulin." low: not said, but reported wrong
+  - sugar "Let the doctor know if she goes under 70 again." call: expected right, got missing
+  - sepsis "He doesn't know where he is any more, that started around 17:15." confusion: expected right, got missing
+  - sepsis "Pressure's ninety eight over fifty eight, he's tachy at one eighteen, breathing at twenty six." bp: expected right, got unclear
+  - sepsis "Pressure's ninety eight over fifty eight, he's tachy at one eighteen, breathing at twenty six." hr: expected right, got missing
+  - sepsis "RR 20, HR 118, BP 98/58, SpO2 92% 4L, T 38.9" oxygen: expected right, got missing
+  - sepsis "RR 20, HR 118, BP 98/58, SpO2 92% 4L, T 38.9" temp: expected right, got missing
+  - sepsis "We put his oxygen up to four litres to keep him at 92." spo2: expected right, got missing
+  - sepsis "First lactate 3.2, second one is due at quarter to eight." relactate: expected right, got missing
+  - sepsis "Cultures were done before the antibiotics, he's had 2 grams of ceftriaxone just before six." ceftriaxone: expected right, got unclear
+  - sepsis "Half a litre of Ringer's has gone through." bolus: expected right, got unclear
+  - stroke "It's a right MCA stroke so her left side is weak." weak: expected right, got missing
+  - sugar "21시에 혈당 재고 70 미만이면 연락 주세요." recheck: expected right, got missing
+  - sugar "21시에 혈당 재고 70 미만이면 연락 주세요." low: not said, but reported wrong
