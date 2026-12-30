@@ -16,6 +16,7 @@ const RULES = [
   ['which dose of the day', 'src/match.js', 'return here.length ? here : status;', 'return status;'],
   ['self-correction', 'src/match.js', 'afterCorrection(text, sameDose(text, slot, slots, claims))', 'sameDose(text, slot, slots, claims)'],
   ['rounded numbers', 'src/match.js', "return 'rounded';", "return 'conflict';"],
+  ['weak link', 'src/match.js', 'const WEAK_LINK = 5;', 'const WEAK_LINK = 100;'],
 ];
 
 

@@ -104,3 +104,9 @@ test('the numbers shown in the app are the measured ones', () => {
   const first = fs.readFileSync(new URL('../eval/final-first-run.txt', import.meta.url), 'utf8');
   assert.match(first, /147\/159 verdicts, said "wrong" by mistake 2, said "right" by mistake 0/);
 });
+
+test('a value far from its word is "could not tell", never "wrong"', () => {
+  is('heart', 'Potassium is 3.6.', 'k', 'wrong', 'conflict');
+  is('heart', 'His potassium was checked again by the lab this afternoon and is 3.6.', 'k', 'unclear', 'weak');
+  is('hip', 'She had oxycodone when the pain got worse after her walk, 10 mg.', 'oxy', 'unclear', 'weak');
+});
